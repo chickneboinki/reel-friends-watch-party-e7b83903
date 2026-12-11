@@ -538,6 +538,22 @@ export function PlayerControls({
                     No switchable audio tracks are reported by this source.
                   </p>
                 )}
+                {servers.length > 1 && (
+                  <>
+                    <p className="px-2 pb-1 pt-3 font-mono text-[9px] uppercase tracking-widest text-muted-foreground">Languages from other sources</p>
+                    <div className="max-h-48 overflow-y-auto">
+                      {Object.values(Object.fromEntries([...servers].sort((a, b) => sourceHeight(a.name) - sourceHeight(b.name)).map((server) => [(server.description || "Original audio").toLowerCase(), server]))).map((server) => (
+                        <SelectRow
+                          key={server.id}
+                          title={server.description || "Original audio"}
+                          detail={server.name}
+                          selected={activeServer?.id === server.id}
+                          onClick={() => onServerChange(server.id)}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
                 <div className="mt-3 border-t border-foreground/10 px-2 pt-3">
                   <div className="flex items-center justify-between">
                     <div>
@@ -598,7 +614,7 @@ export function PlayerControls({
             </MenuButton>
             {panel === "subtitles" && (
               <PanelShell title="Captions & subtitles" eyebrow="Reading comfort" wide>
-                <div className="flex gap-1 rounded-lg bg-secondary/70 p-1">
+                <div className="grid max-h-56 grid-cols-2 gap-1 overflow-y-auto rounded-lg bg-secondary/70 p-1">
                   <Button variant="ghost"
                     type="button"
                     onClick={() => onSubtitleChange(null)}
@@ -615,7 +631,7 @@ export function PlayerControls({
                       key={track.id}
                       onClick={() => onSubtitleChange(track.id)}
                       className={cn(
-                        "flex-1 rounded-lg px-3 py-2 text-xs",
+                        "h-auto justify-start truncate rounded-lg px-3 py-2 text-left text-xs",
                         subtitlesEnabled &&
                           currentSubtitleId === track.id &&
                           "bg-foreground/10 text-primary",
@@ -763,9 +779,25 @@ export function PlayerControls({
                     onClick={() => onQualityChange(level.id)}
                   />
                 ))}
-                {qualityLevels.length === 0 && (
+                {servers.length > 1 && (
+                  <>
+                    <p className="px-2 pb-1 pt-3 font-mono text-[9px] uppercase tracking-widest text-muted-foreground">From every source</p>
+                    <div className="max-h-64 overflow-y-auto">
+                      {[...servers].sort((a, b) => sourceHeight(b.name) - sourceHeight(a.name)).map((server) => (
+                        <SelectRow
+                          key={server.id}
+                          title={sourceQualityLabel(server.name)}
+                          detail={server.name}
+                          selected={activeServer?.id === server.id}
+                          onClick={() => onServerChange(server.id)}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+                {qualityLevels.length === 0 && servers.length <= 1 && (
                   <p className="p-3 text-xs leading-relaxed text-muted-foreground">
-                    Quality levels appear when an adaptive HLS manifest is loaded.
+                    This source sends one fixed quality.
                   </p>
                 )}
               </PanelShell>
@@ -926,4 +958,13 @@ export function PlayerControls({
       </div>
     </div>
   );
+}
+
+function sourceHeight(name: string) {
+  const match = name.match(/2160|4k|uhd|1440|2k|1080|720|480|360/i)?.[0]?.toLowerCase();
+  return match === "4k" || match === "uhd" ? 2160 : match === "2k" ? 1440 : match ? Number(match) : 0;
+}
+function sourceQualityLabel(name: string) {
+  const h = sourceHeight(name);
+  return h >= 2160 ? "4K" : h ? `${h}p` : "Auto";
 }

@@ -51,7 +51,10 @@ export function parseFrameStreams(payload: unknown, provider: FrameProvider): Fr
     if (!record(row)) continue;
     const url = publicUrl(row['url']);
     if (!url || !(row['type'] === 'hls' || row['type'] === 'mp4' || /\.(m3u8|mp4)(?:\?|$)/i.test(url))) continue;
-    streams.push({ name: typeof row['server'] === 'string' ? row['server'].slice(0, 100) : label, url, kind: row['type'] === 'mp4' ? 'mp4' : 'hls', language: typeof row['language'] === 'string' ? row['language'].slice(0, 80) : 'Original audio' });
+    const quality = typeof row['quality'] === 'string' ? row['quality'].slice(0, 30) : '';
+    const tracks = Array.isArray(row['audioTracks']) ? row['audioTracks'].filter(record).map(t => typeof t['label'] === 'string' ? t['label'] : typeof t['language'] === 'string' ? t['language'] : '').filter(Boolean).slice(0, 6) : [];
+    const baseName = typeof row['server'] === 'string' ? row['server'].slice(0, 100) : label;
+    streams.push({ name: quality && !/auto/i.test(quality) ? `${baseName} · ${quality}` : baseName, url, kind: row['type'] === 'mp4' ? 'mp4' : 'hls', language: typeof row['language'] === 'string' ? row['language'].slice(0, 80) : tracks.length ? tracks.join(', ').slice(0, 80) : (baseName.match(/\(([A-Za-z ]+)\)|:([A-Za-z]+)/)?.slice(1).find(Boolean) ?? 'Original audio') });
   }
   const captions = Array.isArray(payload['subtitles']) ? payload['subtitles'] : [];
   for (const row of captions.slice(0, 60)) {
