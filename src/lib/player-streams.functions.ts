@@ -62,7 +62,9 @@ const frameInput = z.object({
 
 export const resolveFrameStreams = createServerFn({ method: "GET" })
   .inputValidator((value: unknown) => frameInput.parse(value))
-  .handler(async ({ data }): Promise<FrameStreams> => {
+  .handler(async ({ data }): Promise<FrameStreams> => fetchFrame(data));
+
+async function fetchFrame(data: z.infer<typeof frameInput>): Promise<FrameStreams> {
     const fail = (error: string): FrameStreams => ({ streams: [], subtitles: [], error });
     try {
       const response = await fetch(frameEndpoint(data.provider, data.type, data.id, data.season, data.episode), {
@@ -91,4 +93,25 @@ export const resolveFrameStreams = createServerFn({ method: "GET" })
     } catch {
       return fail("Source could not connect. Opening embed fallback.");
     }
+  }
+
+const poolInput = frameInput.omit({ provider: true });
+
+/** Asks every FrameXTV source at once and merges their subtitles, one track per language+source label. */
+export const resolveSubtitlePool = createServerFn({ method: "GET" })
+  .inputValidator((value: unknown) => poolInput.parse(value))
+  .handler(async ({ data }) => {
+    const providers = ["cinejoy", "flixer", "vidzee", "meowtv", "rivestream", "thugtv", "movy", "vidnest"] as const;
+    const results = await Promise.all(providers.map(provider => fetchFrame({ ...data, provider }).catch(() => null)));
+    const seen = new Set<string>();
+    const subtitles: FrameStreams["subtitles"] = [];
+    results.forEach((result, index) => {
+      for (const sub of result?.subtitles ?? []) {
+        if (seen.has(sub.src)) continue;
+        seen.add(sub.src);
+        subtitles.push({ ...sub, id: `pool-${providers[index] ?? "src"}-${subtitles.length}`, label: `${sub.label} · ${providers[index] ?? ""}` });
+        if (subtitles.length >= 120) return;
+      }
+    });
+    return { subtitles };
   });

@@ -10,7 +10,7 @@ import { CustomPlayer as UploadedPlayer } from "@/components/player";
 import type { StreamServer, SubtitleTrack } from "@/components/player/types/player";
 import { CUSTOM_PLAYER_SOURCES, customPlayerUrl, type CustomPlayerSource } from "@/lib/custom-player-sources";
 import { FRAMEXTV_PROVIDERS, type FrameProvider } from "@/lib/framextv";
-import { resolveFrameStreams, resolveNativeStreams } from "@/lib/player-streams.functions";
+import { resolveFrameStreams, resolveNativeStreams, resolveSubtitlePool } from "@/lib/player-streams.functions";
 import { StreamPlayer } from "./StreamPlayer";
 
 type Props = {
@@ -26,6 +26,7 @@ type Props = {
 export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onFullscreen, overlay, onProgress, startAt = 0, mediaIdentity }: Props) {
   const resolve = useServerFn(resolveNativeStreams);
   const resolveFrame = useServerFn(resolveFrameStreams);
+  const resolvePool = useServerFn(resolveSubtitlePool);
   const [nativeSource, setNativeSource] = useState<FrameProvider | "vidrock">("flixer");
   const [fallbackSource, setFallbackSource] = useState<CustomPlayerSource | null>(null);
   const [servers, setServers] = useState<StreamServer[]>([]);
@@ -69,13 +70,21 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
         description: stream.language,
       })));
       setSubtitles(result.subtitles);
+      // Pull subtitles from every other source so the chosen video always has captions to pick from.
+      void resolvePool({ data: { type, id, season, episode } }).then(pool => {
+        if (sequence.current !== request) return;
+        setSubtitles(current => {
+          const have = new Set(current.map(track => track.src));
+          return [...current, ...pool.subtitles.filter(track => !have.has(track.src))];
+        });
+      }).catch(() => undefined);
       if (!result.streams.length) { fallback(result.error ?? "Direct streams unavailable. Opening embed fallback."); return; }
       setMessage(result.error ?? "");
     }).catch(() => {
       if (sequence.current === request) fallback("Direct streams are unavailable. Opening embed fallback.");
     }).finally(() => { if (sequence.current === request) setLoading(false); });
     return () => { sequence.current++; };
-  }, [resolve, resolveFrame, fallback, nativeSource, type, id, season, episode, reload]);
+  }, [resolve, resolveFrame, resolvePool, fallback, nativeSource, type, id, season, episode, reload]);
 
 
   const reportProgress = useCallback((time: number, duration: number) => {
