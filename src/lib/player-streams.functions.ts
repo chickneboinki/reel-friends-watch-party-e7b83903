@@ -7,7 +7,9 @@ const input = z.object({ provider: z.literal("vidrock"), type: z.enum(["movie", 
 
 export const resolveNativeStreams = createServerFn({ method: "GET" })
   .inputValidator((value: unknown) => input.parse(value))
-  .handler(async ({ data }): Promise<{ streams: NativeStream[]; error: string | null }> => {
+  .handler(async ({ data }) => fetchVidrock(data));
+
+async function fetchVidrock(data: { type: "movie" | "tv"; id: string; season: number; episode: number }): Promise<{ streams: NativeStream[]; error: string | null }> {
     const fail = (error: string) => ({ streams: [], error });
     const suffix = data.type === "tv" ? `tv/${data.id}/${data.season}/${data.episode}` : `movie/${data.id}`;
     // All destinations are fixed provider origins; the viewer cannot turn this into a URL proxy.
@@ -53,7 +55,8 @@ export const resolveNativeStreams = createServerFn({ method: "GET" })
     } catch (error) {
       return fail(error instanceof Error && error.message.startsWith("VidRock") ? error.message : "VidRock could not resolve streams. Try its embed or another source.");
     }
-  });
+  }
+
 const frameInput = z.object({
   provider: z.enum(["cinejoy", "flixer", "vidzee", "meowtv", "rivestream", "thugtv", "movy", "vidnest"]),
   type: z.enum(["movie", "tv"]), id: z.string().regex(/^\d{1,10}$/),
@@ -114,4 +117,41 @@ export const resolveSubtitlePool = createServerFn({ method: "GET" })
       }
     });
     return { subtitles };
+  });
+
+const QUALITY_RX: [RegExp, number][] = [[/2160|4k|uhd/i, 2160], [/1440|2k/i, 1440], [/1080|fhd/i, 1080], [/720|hd/i, 720], [/480/, 480], [/360/, 360]];
+function guessQuality(name: string) { for (const [rx, q] of QUALITY_RX) if (rx.test(name)) return q; return 0; }
+
+/** Asks every direct source at once; streams come back best quality first, subtitles merged. */
+export const resolveAllStreams = createServerFn({ method: "GET" })
+  .inputValidator((value: unknown) => poolInput.parse(value))
+  .handler(async ({ data }) => {
+    const providers = ["cinejoy", "flixer", "vidzee", "meowtv", "rivestream", "thugtv", "movy", "vidnest"] as const;
+    const [vid, ...frames] = await Promise.all([
+      fetchVidrock(data).catch(() => null),
+      ...providers.map(provider => fetchFrame({ ...data, provider }).catch(() => null)),
+    ]);
+    const streams: (NativeStream & { provider: string; quality: number })[] = [];
+    const seenUrl = new Set<string>();
+    const add = (provider: string, list: NativeStream[] | undefined) => {
+      for (const stream of list ?? []) {
+        if (seenUrl.has(stream.url) || streams.length >= 80) continue;
+        seenUrl.add(stream.url);
+        streams.push({ ...stream, provider, quality: guessQuality(stream.name) });
+      }
+    };
+    frames.forEach((result, index) => add(providers[index] ?? "source", result?.streams));
+    add("vidrock", vid?.streams);
+    // Highest labelled quality first; unlabelled adaptive HLS next (it usually carries several levels).
+    streams.sort((x, y) => (y.quality || (y.kind === "hls" ? 900 : 0)) - (x.quality || (x.kind === "hls" ? 900 : 0)));
+    const seen = new Set<string>();
+    const subtitles: FrameStreams["subtitles"] = [];
+    frames.forEach((result, index) => {
+      for (const sub of result?.subtitles ?? []) {
+        if (seen.has(sub.src) || subtitles.length >= 150) continue;
+        seen.add(sub.src);
+        subtitles.push({ ...sub, id: `all-${providers[index] ?? "src"}-${subtitles.length}`, label: `${sub.label} · ${providers[index] ?? ""}` });
+      }
+    });
+    return { streams, subtitles, error: streams.length ? null : "No source returned a direct stream. Opening embed fallback." };
   });

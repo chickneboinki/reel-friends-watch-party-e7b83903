@@ -6,6 +6,11 @@ export const CUSTOM_PLAYER_SOURCES = [
   { id: "vidsrc-su", label: "VidSrc SU" },
   { id: "videasy", label: "Videasy" },
   { id: "vidrock", label: "VidRock" },
+  { id: "vidsrc-cc", label: "VidSrc CC" },
+  { id: "vidsrc-xyz", label: "VidSrc XYZ" },
+  { id: "2embed", label: "2Embed" },
+  { id: "multiembed", label: "SuperEmbed" },
+  { id: "moviesapi", label: "MoviesAPI" },
 ] as const;
 export type CustomPlayerSource = typeof CUSTOM_PLAYER_SOURCES[number]["id"];
 
@@ -19,6 +24,11 @@ export function customPlayerUrl(source: CustomPlayerSource, type: "movie" | "tv"
     case "vidsrc-su": return `https://vidsrc.su/embed/${suffix}?autoplay=true&autonextepisode=false`;
     case "videasy": return `https://player.videasy.to/${suffix}`;
     case "vidrock": return `https://vidrock.to/${suffix}`;
+    case "vidsrc-cc": return `https://vidsrc.cc/v2/embed/${suffix}?autoPlay=true`;
+    case "vidsrc-xyz": return type === "tv" ? `https://vidsrc.xyz/embed/tv/${encodeURIComponent(id)}/${season}-${episode}` : `https://vidsrc.xyz/embed/movie/${encodeURIComponent(id)}`;
+    case "2embed": return type === "tv" ? `https://www.2embed.cc/embedtv/${encodeURIComponent(id)}&s=${season}&e=${episode}` : `https://www.2embed.cc/embed/${encodeURIComponent(id)}`;
+    case "multiembed": return type === "tv" ? `https://multiembed.mov/?video_id=${encodeURIComponent(id)}&tmdb=1&s=${season}&e=${episode}` : `https://multiembed.mov/?video_id=${encodeURIComponent(id)}&tmdb=1`;
+    case "moviesapi": return type === "tv" ? `https://moviesapi.club/tv/${encodeURIComponent(id)}-${season}-${episode}` : `https://moviesapi.club/movie/${encodeURIComponent(id)}`;
   }
 }
 

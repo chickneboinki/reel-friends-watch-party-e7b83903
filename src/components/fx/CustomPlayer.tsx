@@ -10,7 +10,7 @@ import { CustomPlayer as UploadedPlayer } from "@/components/player";
 import type { StreamServer, SubtitleTrack } from "@/components/player/types/player";
 import { CUSTOM_PLAYER_SOURCES, customPlayerUrl, type CustomPlayerSource } from "@/lib/custom-player-sources";
 import { FRAMEXTV_PROVIDERS, type FrameProvider } from "@/lib/framextv";
-import { resolveFrameStreams, resolveNativeStreams, resolveSubtitlePool } from "@/lib/player-streams.functions";
+import { resolveAllStreams, resolveFrameStreams, resolveNativeStreams, resolveSubtitlePool } from "@/lib/player-streams.functions";
 import { StreamPlayer } from "./StreamPlayer";
 
 type Props = {
@@ -27,7 +27,8 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
   const resolve = useServerFn(resolveNativeStreams);
   const resolveFrame = useServerFn(resolveFrameStreams);
   const resolvePool = useServerFn(resolveSubtitlePool);
-  const [nativeSource, setNativeSource] = useState<FrameProvider | "vidrock">("flixer");
+  const [nativeSource, setNativeSource] = useState<FrameProvider | "vidrock" | "all">("all");
+  const resolveAll = useServerFn(resolveAllStreams);
   const [fallbackSource, setFallbackSource] = useState<CustomPlayerSource | null>(null);
   const [servers, setServers] = useState<StreamServer[]>([]);
   const [subtitles, setSubtitles] = useState<SubtitleTrack[]>([]);
@@ -59,6 +60,24 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
     setFallbackSource(null);
     setMode("native");
     setMessage("");
+    const label = (p: string) => FRAMEXTV_PROVIDERS.find(item => item.id === p)?.label ?? (p === "vidrock" ? "VidRock" : p);
+    if (nativeSource === "all") {
+      void resolveAll({ data: { type, id, season, episode } }).then(result => {
+        if (sequence.current !== request) return;
+        setServers(result.streams.map((stream, index) => ({
+          id: `all-${stream.provider}-${index}`,
+          name: `${stream.quality >= 2160 ? "4K" : stream.quality ? `${stream.quality}p` : stream.kind === "hls" ? "Auto" : "MP4"} · ${label(stream.provider)} · ${stream.name}`.slice(0, 120),
+          url: stream.url, type: stream.kind === "hls" ? "hls" : "native", priority: index,
+          description: stream.language,
+        })));
+        setSubtitles(result.subtitles);
+        if (!result.streams.length) { fallback(result.error ?? "Direct streams unavailable. Opening embed fallback."); return; }
+        setMessage("");
+      }).catch(() => {
+        if (sequence.current === request) fallback("Direct streams are unavailable. Opening embed fallback.");
+      }).finally(() => { if (sequence.current === request) setLoading(false); });
+      return () => { sequence.current++; };
+    }
     const pending = nativeSource === "vidrock"
       ? resolve({ data: { provider: "vidrock", type, id, season, episode } }).then(result => ({ ...result, subtitles: [] as SubtitleTrack[] }))
       : resolveFrame({ data: { provider: nativeSource, type, id, season, episode } });
@@ -84,7 +103,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
       if (sequence.current === request) fallback("Direct streams are unavailable. Opening embed fallback.");
     }).finally(() => { if (sequence.current === request) setLoading(false); });
     return () => { sequence.current++; };
-  }, [resolve, resolveFrame, resolvePool, fallback, nativeSource, type, id, season, episode, reload]);
+  }, [resolve, resolveFrame, resolvePool, resolveAll, fallback, nativeSource, type, id, season, episode, reload]);
 
 
   const reportProgress = useCallback((time: number, duration: number) => {
@@ -98,7 +117,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
     {mode === "embed" ? <StreamPlayer src={fallbackSource ? customPlayerUrl(fallbackSource, type, id, season, episode) : src} title={title} frameRef={frameRef} connectionMode="direct" directSandbox={false} overlay={<>{overlay}<Popover><PopoverTrigger asChild><Button variant="outline" size="icon" aria-label="Player settings" title="Player settings" className="absolute left-3 top-3 z-40"><Settings2 /></Button></PopoverTrigger><PopoverContent className="space-y-3"><label className="text-sm">Player source</label><Select value={fallbackSource ?? source} onValueChange={value => { const provider = CUSTOM_PLAYER_SOURCES.find(item => item.id === value); if (provider) { setFallbackSource(provider.id); onSourceChange(provider.id); } }}><SelectTrigger aria-label="Player source"><SelectValue /></SelectTrigger><SelectContent>{CUSTOM_PLAYER_SOURCES.map(item => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}</SelectContent></Select><Button asChild variant="ghost" size="sm"><Link to="/settings"><Settings2 />Personalization</Link></Button><Button variant="ghost" size="sm" onClick={() => setReload(value => value + 1)}>Retry custom player</Button></PopoverContent></Popover><Button variant="outline" size="icon" aria-label="Fullscreen player" title="Fullscreen player" onClick={onFullscreen} className="absolute right-3 top-3 z-40"><Maximize /></Button></>} />
       : servers.length ? <UploadedPlayer key={identity} {...playerProps} title={title} storageKey={identity} startAt={restoreAt} autoPlay={prefs.autoStart} settingsContent={<>
         <label className="block text-xs text-muted-foreground">Stream source</label>
-        <Select value={nativeSource} onValueChange={value => { const provider = FRAMEXTV_PROVIDERS.find(item => item.id === value); if (provider) setNativeSource(provider.id); else if (value === "vidrock") setNativeSource("vidrock"); }}><SelectTrigger aria-label="Stream source"><SelectValue /></SelectTrigger><SelectContent>{FRAMEXTV_PROVIDERS.map(item => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}<SelectItem value="vidrock">VidRock</SelectItem></SelectContent></Select>
+        <Select value={nativeSource} onValueChange={value => { const provider = FRAMEXTV_PROVIDERS.find(item => item.id === value); if (provider) setNativeSource(provider.id); else if (value === "vidrock" || value === "all") setNativeSource(value); }}><SelectTrigger aria-label="Stream source"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All sources · best quality</SelectItem>{FRAMEXTV_PROVIDERS.map(item => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}<SelectItem value="vidrock">VidRock</SelectItem></SelectContent></Select>
         <Button asChild variant="ghost" size="sm"><Link to="/settings"><Settings2 />Personalization</Link></Button>
       </>} maxRetries={0} onPlaybackError={reason => {
         if (reason.includes("selected Dub audio")) { setMessage(reason); return; }
