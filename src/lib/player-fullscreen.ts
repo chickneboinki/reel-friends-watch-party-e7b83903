@@ -28,7 +28,7 @@ video:fullscreen, video:-webkit-full-screen, video.${FS_CLASS}, .${FS_CLASS} {
   max-width: none !important; max-height: none !important; margin: 0 !important;
   object-fit: contain !important; object-position: center center !important;
   background: #000 !important; z-index: 2147483647 !important;
-  transform: none !important; filter: none !important;
+  transform: none !important;
 }
 video:fullscreen, video.${FS_CLASS}, iframe.${FS_CLASS}, .${FS_CLASS} video, .${FS_CLASS} iframe { filter: var(--video-picture, none) !important; }
 html.${FS_ACTIVE_CLASS}, html.${FS_ACTIVE_CLASS} body {
@@ -126,7 +126,9 @@ async function performFullscreenToggle(iframe: HTMLIFrameElement | null, keepAcr
     return "exited";
   }
   // A stable outer host survives frame/video replacement when the next episode loads.
-  const host = keepAcrossEpisodes ? iframe?.closest<HTMLElement>("[data-episode-player]") : null;
+  // Fullscreen the wrapper, not the media itself, so picture filters keep rendering.
+  void keepAcrossEpisodes;
+  const host = iframe?.closest<HTMLElement>("[data-episode-player]") ?? iframe?.closest<HTMLElement>("[data-player-wrapper]") ?? null;
   const hostWithWebKit = host as WebKitElement | null;
   const target = host && (typeof host.requestFullscreen === "function" || typeof hostWithWebKit?.webkitRequestFullscreen === "function")
     ? host : pickFullscreenTarget(iframe);
