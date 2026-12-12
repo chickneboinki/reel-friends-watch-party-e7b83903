@@ -1,7 +1,7 @@
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { LANGUAGES, savePreferences, usePreferences } from "@/lib/preferences";
+import { ANIME_SERVERS, PLAYER_CHOICES, QUALITY_CHOICES, LANGUAGES, savePreferences, usePreferences } from "@/lib/preferences";
 import { setPlaybackAutoPrefs, usePlaybackAutoPrefs } from "@/lib/playback-automation";
 import { PictureControls } from "./PictureControls";
 import type { SubtitleSettings } from "@/components/player/types/player";
@@ -18,6 +18,14 @@ export function PlaybackPersonalization() {
       <div className="flex items-center justify-between gap-4 border-b border-border py-3"><label htmlFor="auto-start">Auto-start player</label><Switch id="auto-start" checked={prefs.autoStart} onCheckedChange={autoStart => savePreferences({ ...prefs, autoStart })} /></div>
       {([{ key: "autoSkipIntro", label: "Auto-skip intro" }, { key: "autoSkipOutro", label: "Auto-skip outro" }, { key: "autoNextEpisode", label: "Auto-play next episode" }, { key: "autoReFullscreen", label: "Keep fullscreen between episodes" }] as const).map(({ key, label }) => <div key={key} className="flex items-center justify-between gap-4 border-b border-border py-3"><label htmlFor={key}>{label}</label><Switch id={key} checked={Boolean(auto[key])} onCheckedChange={enabled => setPlaybackAutoPrefs({ [key]: enabled })} /></div>)}
       <p className="mt-3 text-xs text-muted-foreground">Auto-start depends on browser permissions. Skipping requires available intro/outro times or supported provider controls.</p>
+    </section>
+    <section className="space-y-4"><h2 className="text-lg font-semibold">Player & quality</h2>
+      <Choice label="Player that opens every time" value={prefs.defaultPlayer} options={PLAYER_CHOICES} onChange={v => { const x = PLAYER_CHOICES.find(c => c.code === v); if (x) savePreferences({ ...prefs, defaultPlayer: x.code }); }} />
+      <Choice label="Preferred quality (Custom Player 1)" value={prefs.preferredQuality} options={QUALITY_CHOICES} onChange={v => { const x = QUALITY_CHOICES.find(c => c.code === v); if (x) savePreferences({ ...prefs, preferredQuality: x.code }); }} />
+    </section>
+    <section className="space-y-4"><h2 className="text-lg font-semibold">Anime</h2>
+      <Choice label="Anime language" value={prefs.animeAudio} options={[{ code: "sub", label: "Japanese (subtitled)" }, { code: "dub", label: "English dub" }]} onChange={v => savePreferences({ ...prefs, animeAudio: v === "dub" ? "dub" : "sub" })} />
+      <Choice label="Anime server" value={prefs.animeServer} options={ANIME_SERVERS} onChange={v => { const x = ANIME_SERVERS.find(c => c.code === v); if (x) savePreferences({ ...prefs, animeServer: x.code }); }} />
     </section>
     <section className="space-y-4"><h2 className="text-lg font-semibold">Picture</h2><p className="text-xs text-muted-foreground">Saved for the current profile and applied to every movie, show, dub and sub.</p><PictureControls /></section>
     <section className="space-y-4"><h2 className="text-lg font-semibold">Language & subtitles</h2>

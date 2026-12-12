@@ -121,6 +121,17 @@ export const resolveSubtitlePool = createServerFn({ method: "GET" })
 
 const QUALITY_RX: [RegExp, number][] = [[/2160|4k|uhd/i, 2160], [/1440|2k/i, 1440], [/1080|fhd/i, 1080], [/720|hd/i, 720], [/480/, 480], [/360/, 360]];
 function guessQuality(name: string) { for (const [rx, q] of QUALITY_RX) if (rx.test(name)) return q; return 0; }
+/** Reads an HLS master playlist (bounded size, short timeout) and returns its tallest RESOLUTION. */
+async function probeHlsHeight(url: string): Promise<number> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(3000), redirect: "follow" });
+    if (!res.ok) return 0;
+    const text = (await res.text()).slice(0, 64_000);
+    let best = 0;
+    for (const m of text.matchAll(/RESOLUTION=\d+x(\d+)/g)) best = Math.max(best, Number(m[1]));
+    return best;
+  } catch { return 0; }
+}
 
 /** Asks every direct source at once; streams come back best quality first, subtitles merged. */
 export const resolveAllStreams = createServerFn({ method: "GET" })
@@ -142,6 +153,8 @@ export const resolveAllStreams = createServerFn({ method: "GET" })
     };
     frames.forEach((result, index) => add(providers[index] ?? "source", result?.streams));
     add("vidrock", vid?.streams);
+    // Look inside unlabelled HLS playlists for their real top resolution (first 16 only, to keep it light).
+    await Promise.all(streams.filter(x => !x.quality && x.kind === "hls").slice(0, 16).map(async x => { const h = await probeHlsHeight(x.url); x.quality = h >= 2000 ? 2160 : h >= 1400 ? 1440 : h >= 1000 ? 1080 : h >= 700 ? 720 : h >= 460 ? 480 : h ? 360 : 0; }));
     // Highest labelled quality first; unlabelled adaptive HLS next (it usually carries several levels).
     streams.sort((x, y) => (y.quality || (y.kind === "hls" ? 900 : 0)) - (x.quality || (x.kind === "hls" ? 900 : 0)));
     const seen = new Set<string>();

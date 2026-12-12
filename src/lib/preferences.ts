@@ -32,8 +32,14 @@ export function pictureFilter(p: Picture): string {
   return p.brightness === 100 && p.contrast === 100 && p.saturation === 100 ? "none" : `brightness(${p.brightness}%) contrast(${p.contrast}%) saturate(${p.saturation}%)`;
 }
 export const ACCENTS = ["gold", "blue", "mint", "rose", "violet"] as const;
-export type Preferences = { accent: typeof ACCENTS[number]; appearance: "midnight" | "charcoal"; motion: boolean; proxy: "none" | "birch"; sportsProxy: "none" | "birch"; sportsSource: string; autoStart: boolean; audioLanguage: string; subtitleLanguage: string; subtitlesEnabled: boolean; subtitleSettings: SubtitleSettings; picture: Picture };
-export const DEFAULT_PREFERENCES: Preferences = { accent: "gold", appearance: "midnight", motion: true, proxy: "none", sportsProxy: "birch", sportsSource: "", autoStart: false, audioLanguage: "original", subtitleLanguage: "en", subtitlesEnabled: false, subtitleSettings: DEFAULT_SUBTITLE_SETTINGS, picture: DEFAULT_PICTURE };
+export type Preferences = { accent: typeof ACCENTS[number]; appearance: "midnight" | "charcoal"; motion: boolean; proxy: "none" | "birch"; sportsProxy: "none" | "birch"; sportsSource: string; autoStart: boolean; audioLanguage: string; subtitleLanguage: string; subtitlesEnabled: boolean; subtitleSettings: SubtitleSettings; picture: Picture; defaultPlayer: PlayerChoice; preferredQuality: QualityChoice; animeAudio: "sub" | "dub"; animeServer: AnimeServer };
+export const PLAYER_CHOICES = [{ code: "framextv", label: "FrameXTV" }, { code: "bingeapi", label: "BingeAPI" }, { code: "custom", label: "Custom Player 1" }, { code: "custom2", label: "Custom Player 2" }] as const;
+export type PlayerChoice = typeof PLAYER_CHOICES[number]["code"];
+export const QUALITY_CHOICES = [{ code: "best", label: "Best available" }, { code: "2160", label: "4K" }, { code: "1440", label: "1440p" }, { code: "1080", label: "1080p" }, { code: "720", label: "720p" }, { code: "480", label: "480p (saves data)" }] as const;
+export type QualityChoice = typeof QUALITY_CHOICES[number]["code"];
+export const ANIME_SERVERS = [{ code: "megaplay", label: "MegaPlay (Japanese + English dub)" }, { code: "vidlink", label: "VidLink Anime (Japanese + English dub)" }, { code: "videasy", label: "Videasy Anime (Japanese + English dub)" }, { code: "framextv", label: "FrameXTV (Japanese only)" }] as const;
+export type AnimeServer = typeof ANIME_SERVERS[number]["code"];
+export const DEFAULT_PREFERENCES: Preferences = { accent: "gold", appearance: "midnight", motion: true, proxy: "none", sportsProxy: "birch", sportsSource: "", autoStart: false, audioLanguage: "original", subtitleLanguage: "en", subtitlesEnabled: false, subtitleSettings: DEFAULT_SUBTITLE_SETTINGS, picture: DEFAULT_PICTURE, defaultPlayer: "framextv", preferredQuality: "best", animeAudio: "sub", animeServer: "megaplay" };
 export function normalizePreferences(value: unknown): Preferences {
   const p = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const raw = p["subtitleSettings"];
@@ -58,6 +64,10 @@ export function normalizePreferences(value: unknown): Preferences {
     proxy: p["proxy"] === "birch" ? "birch" : "none",
     sportsProxy: p["sportsProxy"] === "none" ? "none" : "birch",
     sportsSource: ["ppv", "embedse"].includes(String(p["sportsSource"])) ? String(p["sportsSource"]) : "",
+    defaultPlayer: PLAYER_CHOICES.find(x => x.code === p["defaultPlayer"])?.code ?? "framextv",
+    preferredQuality: QUALITY_CHOICES.find(x => x.code === p["preferredQuality"])?.code ?? "best",
+    animeAudio: p["animeAudio"] === "dub" ? "dub" : "sub",
+    animeServer: ANIME_SERVERS.find(x => x.code === p["animeServer"])?.code ?? "megaplay",
   };
 }
 function key() { return `birchos.settings.${getActiveProfile()?.id ?? "default"}`; }

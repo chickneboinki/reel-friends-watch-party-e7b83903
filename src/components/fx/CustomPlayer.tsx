@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { usePreferences } from "@/lib/preferences";
+import { readPreferences, usePreferences } from "@/lib/preferences";
 import { CustomPlayer as UploadedPlayer } from "@/components/player";
 import type { StreamServer, SubtitleTrack } from "@/components/player/types/player";
 import { CUSTOM_PLAYER_SOURCES, customPlayerUrl, type CustomPlayerSource } from "@/lib/custom-player-sources";
@@ -64,7 +64,9 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
     if (nativeSource === "all") {
       void resolveAll({ data: { type, id, season, episode } }).then(result => {
         if (sequence.current !== request) return;
-        setServers(result.streams.map((stream, index) => ({
+        const wanted = readPreferences().preferredQuality; const cap = wanted === "best" ? Infinity : Number(wanted);
+        const ordered = [...result.streams].sort((a, b) => { const fa = a.quality && a.quality <= cap ? 1 : 0, fb = b.quality && b.quality <= cap ? 1 : 0; return fb - fa; });
+        setServers(ordered.map((stream, index) => ({
           id: `all-${stream.provider}-${index}`,
           name: `${stream.quality >= 2160 ? "4K" : stream.quality ? `${stream.quality}p` : stream.kind === "hls" ? "Auto" : "MP4"} · ${label(stream.provider)} · ${stream.name}`.slice(0, 120),
           url: stream.url, type: stream.kind === "hls" ? "hls" : "native", priority: index,

@@ -46,3 +46,5 @@ use the editor.
 
 - Keep playback personalizations in the shared profile/device preferences and automation store; native players select only reported audio tracks and captions, while inaccessible embeds receive supported preferences without promising cross-origin control. This preserves choices across titles without generating translated media.
 - Custom Player 2 resolves CNO streams through the fixed-host /api/cno relay (beta.cno.to and its segment CDNs only), rewriting playlists to stay on the relay; the gate code is auto-minted in the browser via CNO pass.js (manual paste fallback) and cached in browser storage because CNO issues it per browser.
+
+- Saved player, quality and anime preferences live in lib/preferences; WatchView reads them on title load, and anime embeds (MegaPlay/VidLink/Videasy) are keyed by resolved MAL/AniList IDs so sub and dub stay on the same episode.

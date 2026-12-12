@@ -15,7 +15,7 @@ import {
   type PlaybackAutoPrefs,
   type SkipTimes,
 } from "@/lib/playback-automation";
-import { megaPlayDubUrl, toSeasonRelative, type TmdbEpisodeInput } from "@/lib/anime-resolver";
+import { animeServerUrl, megaPlayDubUrl, toSeasonRelative, type TmdbEpisodeInput } from "@/lib/anime-resolver";
 import { fetchAnimeShowLookup, resolveShowEpisode } from "@/lib/anime-lookup";
 import { fetchSkipTimes } from "@/lib/anime-resolver.functions";
 import { tmdb } from "@/lib/tmdb.functions";
@@ -24,6 +24,7 @@ import { CustomPlayer } from "./CustomPlayer";
 import { CustomPlayer2 } from "./CustomPlayer2";
 import { customPlayerUrl, type CustomPlayerSource } from "@/lib/custom-player-sources";
 
+import { readPreferences, ANIME_SERVERS, type AnimeServer } from "@/lib/preferences";
 import { needsExplicitTmdbMovie } from "@/lib/movie-identity";
 
 const pill = "h-9 px-3.5 rounded-full border border-border bg-secondary/50 backdrop-blur text-[13px] font-bold inline-flex items-center gap-1.5 hover:bg-secondary transition-colors";
@@ -161,7 +162,8 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
   });
   // Every title/episode starts on SUB; DUB only plays after the viewer picks it.
   const [audio, setAudio] = useState<"sub" | "dub">("sub");
-  const [source, setSource] = useState<"framextv" | "bingeapi" | "custom" | "custom2">(type === "movie" && needsExplicitTmdbMovie(id) ? "custom" : "framextv");
+  const [source, setSource] = useState<"framextv" | "bingeapi" | "custom" | "custom2">("framextv");
+  const [animeServer, setAnimeServer] = useState<AnimeServer>("megaplay");
   const [customSource, setCustomSource] = useState<CustomPlayerSource>(type === "movie" && needsExplicitTmdbMovie(id) ? "vidlink" : "autoembed");
   useEffect(() => {
     last.current = { time: 0, duration: 0 };
@@ -190,7 +192,7 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
     setFullscreenBlocked(result === "unsupported");
     if (result === "unsupported") setIsFull(false);
   };
-  useEffect(() => { setAudio("sub"); setSource(type === "movie" && needsExplicitTmdbMovie(id) ? "custom" : "framextv"); setCustomSource(type === "movie" && needsExplicitTmdbMovie(id) ? "vidlink" : "autoembed"); }, [id, type]);
+  useEffect(() => { const pref = readPreferences(); setAudio(pref.animeAudio); setAnimeServer(pref.animeServer); setSource(type === "movie" && needsExplicitTmdbMovie(id) && pref.defaultPlayer === "framextv" ? "custom" : pref.defaultPlayer); setCustomSource(type === "movie" && needsExplicitTmdbMovie(id) ? "vidlink" : "autoembed"); }, [id, type]);
   const resolvedDub = resolveShowEpisode(ani.data, {
     mediaType: type,
     seasons: tmdbSeasons,
@@ -229,7 +231,7 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
     if (activeSkip.kind === "outro" && advanceEpisode()) return;
     seekActivePlayer(activeSkip.end);
   }, [activeSkip, autoPrefs.autoSkipIntro, autoPrefs.autoSkipOutro, id, s, e, advanceEpisode, seekActivePlayer]);
-  const waitingForDub = source === "framextv" && isAnime && audio === "dub" && !dubUrl;
+  const waitingForDub = source === "framextv" && isAnime && audio === "dub" && !dubUrl && !(animeServer !== "framextv" && resolvedDub);
   const providerEpisode = toSeasonRelative({
     seasons: tmdbSeasons,
     seasonNumber: s ?? 1,
@@ -239,7 +241,9 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
   if (source === "bingeapi") src = bingeApiUrl(type, id, s, providerEpisode);
   else if (source === "custom") src = customPlayerUrl(customSource, type, id, s, providerEpisode);
   else if (type === "tv" && src.startsWith("https://framextv.cc/embed/tv/")) src = `https://framextv.cc/embed/tv/${encodeURIComponent(id)}/${s ?? 1}/${providerEpisode}?season=${s ?? 1}&episode=${providerEpisode}&autoplay=1`;
-  if (source === "framextv" && isAnime && dubUrl && audio === "dub") src = dubUrl;
+  const animeSrc = animeServer === "framextv" ? null : animeServerUrl(animeServer, resolvedDub, audio);
+  if (source === "framextv" && isAnime && animeSrc) src = animeSrc;
+  else if (source === "framextv" && isAnime && dubUrl && audio === "dub") src = dubUrl;
   const startAt = fresh ? 0 : Math.floor(resume);
   const playSrc = startAt > 5 ? `${src}${src.includes("?") ? "&" : "?"}progress=${startAt}&t=${startAt}` : src;
   const skipOverlay = activeSkip ? <Button onClick={() => { if (activeSkip.kind === "outro" && advanceEpisode()) return; seekActivePlayer(activeSkip.end); }} className="absolute bottom-20 right-4 z-20 h-10 rounded-full font-bold text-sm">{activeSkip.kind === "intro" ? "Skip Intro ⏭" : "Skip Outro ⏭"}</Button> : null;
@@ -281,6 +285,9 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
                 <Button key={a} variant="ghost" size="sm" aria-pressed={source === "framextv" && audio === a} onClick={() => { setAudio(a); setSource("framextv"); }} className={`h-8 px-4 rounded-full text-[13px] font-bold uppercase ${source === "framextv" && audio === a ? "bg-foreground text-background" : "text-muted-foreground"}`}>{a}</Button>
               ))}
             </div>
+            <select aria-label="Anime server" value={animeServer} onChange={ev => { const v = ANIME_SERVERS.find(x => x.code === ev.target.value); if (v) { setAnimeServer(v.code); setSource("framextv"); } }} className="h-9 rounded-full border border-border bg-secondary/50 px-3 text-[13px] font-bold">
+              {ANIME_SERVERS.map(x => <option key={x.code} value={x.code}>{x.label}</option>)}
+            </select>
             </div>
           )}
         </div>

@@ -372,3 +372,15 @@ export function megaPlayDubUrl(resolved: { aniId?: number | null; malId?: number
   if (resolved.aniId) return `https://megaplay.buzz/stream/ani/${resolved.aniId}/${ep}/dub`;
   return null;
 }
+/** Anime embeds keyed by MAL/AniList IDs; each offers Japanese (sub) and English dub. */
+export function animeServerUrl(server: "megaplay" | "vidlink" | "videasy", resolved: { aniId?: number | null; malId?: number | null; episode: number } | null | undefined, audio: "sub" | "dub"): string | null {
+  if (!resolved) return null;
+  const ep = Math.max(1, Math.floor(resolved.episode || 1));
+  if (server === "megaplay") {
+    if (resolved.malId) return `https://megaplay.buzz/stream/mal/${resolved.malId}/${ep}/${audio}`;
+    if (resolved.aniId) return `https://megaplay.buzz/stream/ani/${resolved.aniId}/${ep}/${audio}`;
+    return null;
+  }
+  if (server === "vidlink") return resolved.malId ? `https://vidlink.pro/anime/${resolved.malId}/${ep}/${audio}?fallback=true` : null;
+  return resolved.aniId ? `https://player.videasy.to/anime/${resolved.aniId}/${ep}${audio === "dub" ? "?dub=true" : ""}` : null;
+}
