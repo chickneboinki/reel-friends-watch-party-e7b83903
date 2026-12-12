@@ -48,3 +48,4 @@ use the editor.
 - Custom Player 2 resolves CNO streams through the fixed-host /api/cno relay (beta.cno.to and its segment CDNs only), rewriting playlists to stay on the relay; the gate code is auto-minted in the browser via CNO pass.js (manual paste fallback) and cached in browser storage because CNO issues it per browser.
 
 - Saved player, quality and anime preferences live in lib/preferences; WatchView reads them on title load, and anime embeds (MegaPlay/VidLink/Videasy) are keyed by resolved MAL/AniList IDs so sub and dub stay on the same episode.
+- Anime in Custom Player 1 adds MegaPlay direct HLS (sub + dub) via megaplay.server (decrypts getSources enc) and the fixed-host /api/megaplay relay (MegaPlay CDN hosts only); CDN hosts may rotate, so update the allowlist in lib/megaplay when streams 403.
