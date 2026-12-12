@@ -24,6 +24,7 @@ import type Hls from "hls.js";
 import { PictureControls } from "@/components/fx/PictureControls";
 import { LANGUAGES, languageMatches, readPreferences, savePreferences, usePreferences } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
+import { AmbientGlow } from "./AmbientGlow";
 import { PlayerControls } from "./PlayerControls";
 import { StreamRecoveryDialog } from "./StreamRecoveryDialog";
 import { SubtitleRenderer } from "./SubtitleRenderer";
@@ -623,6 +624,7 @@ export function CustomPlayer({
       data-server-id={stream.activeServer?.id}
       data-stream-status={stream.status}
     >
+      <AmbientGlow videoRef={videoRef} enabled={appPrefs.ambientGlow && !isEmbed} />
       {isEmbed ? (
         <iframe
           key={stream.activeServer?.id}

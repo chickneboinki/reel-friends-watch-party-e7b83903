@@ -32,19 +32,21 @@ export function pictureFilter(p: Picture): string {
   return p.brightness === 100 && p.contrast === 100 && p.saturation === 100 ? "none" : `brightness(${p.brightness}%) contrast(${p.contrast}%) saturate(${p.saturation}%)`;
 }
 export const ACCENTS = ["gold", "blue", "mint", "rose", "violet"] as const;
-export type Preferences = { accent: typeof ACCENTS[number]; appearance: "midnight" | "charcoal"; motion: boolean; proxy: "none" | "birch"; sportsProxy: "none" | "birch"; sportsSource: string; autoStart: boolean; audioLanguage: string; subtitleLanguage: string; subtitlesEnabled: boolean; subtitleSettings: SubtitleSettings; picture: Picture; defaultPlayer: PlayerChoice; preferredQuality: QualityChoice; animeAudio: "sub" | "dub"; animeServer: AnimeServer };
+export type Preferences = { bingeChecks: boolean; ambientGlow: boolean; accent: typeof ACCENTS[number]; appearance: "midnight" | "charcoal"; motion: boolean; proxy: "none" | "birch"; sportsProxy: "none" | "birch"; sportsSource: string; autoStart: boolean; audioLanguage: string; subtitleLanguage: string; subtitlesEnabled: boolean; subtitleSettings: SubtitleSettings; picture: Picture; defaultPlayer: PlayerChoice; preferredQuality: QualityChoice; animeAudio: "sub" | "dub"; animeServer: AnimeServer };
 export const PLAYER_CHOICES = [{ code: "framextv", label: "FrameXTV" }, { code: "bingeapi", label: "BingeAPI" }, { code: "custom", label: "Custom Player 1" }, { code: "custom2", label: "Custom Player 2" }] as const;
 export type PlayerChoice = typeof PLAYER_CHOICES[number]["code"];
 export const QUALITY_CHOICES = [{ code: "best", label: "Best available" }, { code: "2160", label: "4K" }, { code: "1440", label: "1440p" }, { code: "1080", label: "1080p" }, { code: "720", label: "720p" }, { code: "480", label: "480p (saves data)" }] as const;
 export type QualityChoice = typeof QUALITY_CHOICES[number]["code"];
 export const ANIME_SERVERS = [{ code: "megaplay", label: "MegaPlay (Japanese + English dub)" }, { code: "vidlink", label: "VidLink Anime (Japanese + English dub)" }, { code: "videasy", label: "Videasy Anime (Japanese + English dub)" }, { code: "framextv", label: "FrameXTV (Japanese only)" }] as const;
 export type AnimeServer = typeof ANIME_SERVERS[number]["code"];
-export const DEFAULT_PREFERENCES: Preferences = { accent: "gold", appearance: "midnight", motion: true, proxy: "none", sportsProxy: "birch", sportsSource: "", autoStart: false, audioLanguage: "original", subtitleLanguage: "en", subtitlesEnabled: false, subtitleSettings: DEFAULT_SUBTITLE_SETTINGS, picture: DEFAULT_PICTURE, defaultPlayer: "framextv", preferredQuality: "best", animeAudio: "sub", animeServer: "megaplay" };
+export const DEFAULT_PREFERENCES: Preferences = { bingeChecks: true, ambientGlow: false, accent: "gold", appearance: "midnight", motion: true, proxy: "none", sportsProxy: "birch", sportsSource: "", autoStart: false, audioLanguage: "original", subtitleLanguage: "en", subtitlesEnabled: false, subtitleSettings: DEFAULT_SUBTITLE_SETTINGS, picture: DEFAULT_PICTURE, defaultPlayer: "framextv", preferredQuality: "best", animeAudio: "sub", animeServer: "megaplay" };
 export function normalizePreferences(value: unknown): Preferences {
   const p = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const raw = p["subtitleSettings"];
   const settings = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   return {
+    bingeChecks: p["bingeChecks"] !== false,
+    ambientGlow: p["ambientGlow"] === true,
     autoStart: p["autoStart"] === true,
     audioLanguage: LANGUAGES.some(x => x.code === p["audioLanguage"]) ? String(p["audioLanguage"]) : "original",
     subtitleLanguage: LANGUAGES.some(x => x.code === p["subtitleLanguage"] && x.code !== "original") ? String(p["subtitleLanguage"]) : "en",

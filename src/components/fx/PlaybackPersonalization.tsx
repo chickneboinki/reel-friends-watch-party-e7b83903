@@ -19,6 +19,10 @@ export function PlaybackPersonalization() {
       {([{ key: "autoSkipIntro", label: "Auto-skip intro" }, { key: "autoSkipOutro", label: "Auto-skip outro" }, { key: "autoNextEpisode", label: "Auto-play next episode" }, { key: "autoReFullscreen", label: "Keep fullscreen between episodes" }] as const).map(({ key, label }) => <div key={key} className="flex items-center justify-between gap-4 border-b border-border py-3"><label htmlFor={key}>{label}</label><Switch id={key} checked={Boolean(auto[key])} onCheckedChange={enabled => setPlaybackAutoPrefs({ [key]: enabled })} /></div>)}
       <p className="mt-3 text-xs text-muted-foreground">Auto-start depends on browser permissions. Skipping requires available intro/outro times or supported provider controls.</p>
     </section>
+    <section className="space-y-4"><h2 className="text-lg font-semibold">Binge & cinema</h2>
+      <div className="flex items-center justify-between gap-4"><label htmlFor="binge-checks">Are you still watching? · every 3 unattended episodes</label><Switch id="binge-checks" checked={prefs.bingeChecks} onCheckedChange={bingeChecks => savePreferences({ ...prefs, bingeChecks })} /></div>
+      <div className="flex items-center justify-between gap-4"><label htmlFor="ambient-glow">Cinema ambient glow</label><Switch id="ambient-glow" checked={prefs.ambientGlow} onCheckedChange={ambientGlow => savePreferences({ ...prefs, ambientGlow })} /></div>
+    </section>
     <section className="space-y-4"><h2 className="text-lg font-semibold">Player & quality</h2>
       <Choice label="Player that opens every time" value={prefs.defaultPlayer} options={PLAYER_CHOICES} onChange={v => { const x = PLAYER_CHOICES.find(c => c.code === v); if (x) savePreferences({ ...prefs, defaultPlayer: x.code }); }} />
       <Choice label="Preferred quality (Custom Player 1)" value={prefs.preferredQuality} options={QUALITY_CHOICES} onChange={v => { const x = QUALITY_CHOICES.find(c => c.code === v); if (x) savePreferences({ ...prefs, preferredQuality: x.code }); }} />

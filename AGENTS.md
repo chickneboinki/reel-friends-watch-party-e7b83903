@@ -49,3 +49,7 @@ use the editor.
 
 - Saved player, quality and anime preferences live in lib/preferences; WatchView reads them on title load, and anime embeds (MegaPlay/VidLink/Videasy) are keyed by resolved MAL/AniList IDs so sub and dub stay on the same episode.
 - Anime in Custom Player 1 adds MegaPlay direct HLS (sub + dub) via megaplay.server (decrypts getSources enc) and the fixed-host /api/megaplay relay (MegaPlay CDN hosts only); CDN hosts may rotate, so update the allowlist in lib/megaplay when streams 403.
+
+- Own unattended episode gates and session sleep deadlines in useBingeControls at WatchView; suspend unsupported embeds instead of claiming remote pause control.
+- Draw optional ambient reflections from the existing native video at two frames per second; never load duplicate streams for glow and honor reduced motion.
+- Mood recommendations use authenticated on-demand Gemini embeddings of bounded TMDB candidates with shared warm-instance caches and cooldowns; no inference on page load or automatic retries.

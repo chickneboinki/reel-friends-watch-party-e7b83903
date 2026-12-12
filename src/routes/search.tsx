@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { tmdb } from "@/lib/tmdb.functions";
+import { MoodSearch } from "@/components/fx/MoodSearch";
 import { Grid, Shell, Status } from "@/components/fx/Shell";
 
 export const Route = createFileRoute("/search")({
@@ -15,6 +16,7 @@ function SearchPage() {
   return (
     <Shell>
       <h1 className="text-3xl font-black mt-6 mb-6">{q ? `Results for “${q}”` : "Search"}</h1>
+      <MoodSearch />
       {!q ? <p className="text-muted-foreground">Type a title in the search box above.</p> : r.data ? (r.data.results?.length ? <Grid items={r.data.results} type="movie" /> : <p className="text-muted-foreground">No titles found.</p>) : <Status error={r.error} />}
     </Shell>
   );

@@ -25,6 +25,9 @@ import { CustomPlayer2 } from "./CustomPlayer2";
 import { customPlayerUrl, type CustomPlayerSource } from "@/lib/custom-player-sources";
 
 import { readPreferences, ANIME_SERVERS, type AnimeServer } from "@/lib/preferences";
+import { useBingeControls } from "./useBingeControls";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SLEEP_CHOICES } from "@/lib/binge-controls";
 import { needsExplicitTmdbMovie } from "@/lib/movie-identity";
 
 const pill = "h-9 px-3.5 rounded-full border border-border bg-secondary/50 backdrop-blur text-[13px] font-bold inline-flex items-center gap-1.5 hover:bg-secondary transition-colors";
@@ -43,17 +46,25 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
   autoPrefsRef.current = autoPrefs;
   const keepFullscreenRef = useRef<string | null>(null);
   const [fullscreenBlocked, setFullscreenBlocked] = useState(false);
+  const playerRoot = useRef<HTMLDivElement>(null);
+  const stopPlayback = useCallback(() => {
+    playerRoot.current?.querySelector<HTMLVideoElement>("video")?.pause();
+    setResume(last.current.time);
+  }, []);
+  const binge = useBingeControls(id, stopPlayback);
   const advancedRef = useRef(false);
   const advanceEpisode = useCallback(() => {
     if (type !== "tv" || !nextEpisode || advancedRef.current) return false;
+    return binge.advance(() => {
     advancedRef.current = true;
     keepFullscreenRef.current = autoPrefsRef.current.autoReFullscreen ? `${id}:${nextEpisode.s}:${nextEpisode.e}` : null;
     setFullscreenBlocked(false);
     void navigate({ to: "/watch/tv/$id", params: { id }, search: { s: nextEpisode.s, e: nextEpisode.e } });
-    return true;
-  }, [type, nextEpisode, id, navigate]);
+    });
+  }, [type, nextEpisode, id, navigate, binge.advance]);
   useEffect(() => {
     advancedRef.current = false;
+    binge.episodeChanged();
     setPlayTime(0);
     setPlayerSkips({ intro: null, outro: null });
     lastAutoSkippedRef.current = { key: "", at: 0 };
@@ -113,6 +124,7 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
         }
       }
       const atEnd = Boolean(data.ended) && m.duration > 60;
+      if (atEnd && binge.finish()) return;
       if (type === "tv" && atEnd && autoPrefsRef.current.autoNextEpisode && nextEpisode && !advancedRef.current) {
         advanceEpisode();
       }
@@ -172,7 +184,6 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
     lastAutoSkippedRef.current = { key: "", at: 0 };
   }, [source, customSource, audio]);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
-  const playerRoot = useRef<HTMLDivElement>(null);
   const seekActivePlayer = useCallback((time: number) => {
     const video = playerRoot.current?.querySelector<HTMLVideoElement>("video");
     if (video && Number.isFinite(video.duration) && video.duration > 0) {
@@ -292,7 +303,13 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
           )}
         </div>
         <div ref={playerRoot} data-episode-player className="mt-4 [&:fullscreen]:mt-0 [&:fullscreen]:bg-background [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen>div]:w-full [&:fullscreen>div]:h-full [&:fullscreen_[data-player-wrapper]]:h-full [&:fullscreen_[data-player-wrapper]]:aspect-auto [&:fullscreen_[data-player-wrapper]]:rounded-none [&:fullscreen_details]:hidden">
-          {waitingForDub ? (
+          {binge.prompt || binge.sleeping ? (
+            <div role="dialog" aria-modal="true" aria-label={binge.prompt ? "Are you still watching?" : "Sleep timer finished"} className="flex aspect-video min-h-56 flex-col items-center justify-center gap-4 bg-background p-6 text-center ring-1 ring-border">
+              <h2 className="text-xl font-semibold">{binge.prompt ? "Are you still watching?" : "Sleep timer finished"}</h2>
+              <p className="max-w-md text-sm text-muted-foreground">{binge.prompt ? `${title} is paused. ${binge.countdown > 0 ? `Continue within ${binge.countdown}s or leave it paused.` : "Your place is saved."}` : "Playback paused. Your place is saved."}</p>
+              <Button onClick={binge.continueWatching}>Continue watching</Button>
+            </div>
+          ) : waitingForDub ? (
             <div className="w-full aspect-video rounded-lg bg-secondary/40 ring-1 ring-border flex flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
               {ani.isPending || ani.isFetching ? (
                 <span>Loading dubbed episode…</span>
@@ -304,9 +321,9 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
               )}
             </div>
           ) : source === "custom2" ? (
-            <CustomPlayer2 key={key} startAt={startAt} title={`${title}${year ? ` (${year})` : ""}${type === "tv" ? ` — S${s ?? 1}E${e ?? 1}` : ""}`} overlay={skipOverlay} mediaIdentity={{ type, id, season: s ?? 1, episode: providerEpisode }} onProgress={(time, duration) => { last.current = { time, duration }; setPlayTime(time); if (duration > 60 && time >= duration - 0.5 && autoPrefsRef.current.autoNextEpisode) advanceEpisode(); }} />
+            <CustomPlayer2 key={key} startAt={startAt} title={`${title}${year ? ` (${year})` : ""}${type === "tv" ? ` — S${s ?? 1}E${e ?? 1}` : ""}`} overlay={skipOverlay} mediaIdentity={{ type, id, season: s ?? 1, episode: providerEpisode }} onProgress={(time, duration) => { last.current = { time, duration }; setPlayTime(time); if (duration > 60 && time >= duration - 0.5) { if (binge.finish()) return; if (autoPrefsRef.current.autoNextEpisode) advanceEpisode(); } }} />
           ) : source === "custom" ? (
-            <CustomPlayer key={key} startAt={startAt} src={playSrc} title={`${title}${year ? ` (${year})` : ""}${type === "tv" ? ` — S${s ?? 1}E${e ?? 1}` : ""}`} source={customSource} onSourceChange={setCustomSource} frameRef={frameRef} onFullscreen={() => void fullscreen()} overlay={skipOverlay} mediaIdentity={{ type, id, season: s ?? 1, episode: providerEpisode }} anime={isAnime ? resolvedDub : null} animeAudio={audio} onProgress={(time, duration) => { last.current = { time, duration }; setPlayTime(time); if (duration > 60 && time >= duration - 0.5 && autoPrefsRef.current.autoNextEpisode) advanceEpisode(); }} />
+            <CustomPlayer key={key} startAt={startAt} src={playSrc} title={`${title}${year ? ` (${year})` : ""}${type === "tv" ? ` — S${s ?? 1}E${e ?? 1}` : ""}`} source={customSource} onSourceChange={setCustomSource} frameRef={frameRef} onFullscreen={() => void fullscreen()} overlay={skipOverlay} mediaIdentity={{ type, id, season: s ?? 1, episode: providerEpisode }} anime={isAnime ? resolvedDub : null} animeAudio={audio} onProgress={(time, duration) => { last.current = { time, duration }; setPlayTime(time); if (duration > 60 && time >= duration - 0.5) { if (binge.finish()) return; if (autoPrefsRef.current.autoNextEpisode) advanceEpisode(); } }} />
           ) : (
             <Player
               key={key}
@@ -319,6 +336,7 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
           )}
         </div>
         <div className="mt-3 flex items-center gap-3 flex-wrap">
+          <Select value={binge.timer} onValueChange={binge.changeTimer}><SelectTrigger aria-label="Sleep timer" className="w-48"><SelectValue placeholder="Sleep timer" /></SelectTrigger><SelectContent><SelectItem value="off">Sleep timer · Off</SelectItem>{SLEEP_CHOICES.map(minutes => <SelectItem key={minutes} value={String(minutes)}>{minutes} minutes</SelectItem>)}<SelectItem value="end">End of episode / movie</SelectItem>{binge.timer === "active" && <SelectItem value="active">{binge.remaining} minutes left</SelectItem>}</SelectContent></Select>
           <Button variant="outline" className={pill} onClick={fullscreen} aria-pressed={isFull}>{isFull ? "⤡ Exit Fullscreen" : fullscreenBlocked ? "⛶ Return to Fullscreen" : "⛶ Fullscreen"}</Button>
           <label className={`${pill} cursor-pointer select-none`}>
             <input type="checkbox" checked={autoPrefs.autoSkipIntro} onChange={ev => updateAutoPref({ autoSkipIntro: ev.target.checked })} className="accent-primary size-3.5 rounded" />

@@ -584,3 +584,6 @@ html.player-fs-active [data-player-wrapper] {
 video, iframe { filter: var(--video-picture, none); }
 video:fullscreen, iframe:fullscreen, iframe.player-fs, .player-fs iframe, :fullscreen iframe { filter: var(--video-picture, none) !important; }
 video:not([style*="filter"]):fullscreen, .player-fs video:not([style*="filter"]), :fullscreen video:not([style*="filter"]) { filter: var(--video-picture, none) !important; }
+
+.cinema-ambient { filter: blur(32px); opacity: 0.5; contain: strict; }
+@media (prefers-reduced-motion: reduce) { .cinema-ambient { display: none; } }
