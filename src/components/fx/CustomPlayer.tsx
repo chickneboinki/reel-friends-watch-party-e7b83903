@@ -46,9 +46,8 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
   const fallback = useCallback((reason: string) => {
     sequence.current++;
     setLoading(false);
-    setFallbackSource("autoembed");
-    setMode("embed");
-    setMessage(reason);
+    setServers([]);
+    setMessage(reason.replace(/\s*Opening embed fallback[^.]*\./g, "").trim() || "No direct streams found. Try another stream source.");
   }, []);
 
   useEffect(() => {
